@@ -60,14 +60,18 @@ function About() {
             flex: { md: 1 },
             backgroundColor: TEXT_BG,
             display: 'flex',
-            alignItems: { xs: 'flex-start', md: 'center' },
+            // The text is centred with auto margins instead of alignItems: 'center',
+            // so on short screens it scrolls instead of being cut off at the top.
+            alignItems: 'flex-start',
             px: { xs: 3, md: 6, lg: 8 },
-            py: { xs: 3, md: 0 },
-            overflowY: { xs: 'auto', md: 'visible' },
+            py: { xs: 3, md: 4 },
+            overflowY: 'auto',
+            scrollbarWidth: 'thin',
+            scrollbarColor: 'rgba(255, 255, 255, 0.4) transparent',
             height: { xs: '50vh', md: 'auto' },
           }}
         >
-          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pb: { xs: 8, md: 0 } }}>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, pb: { xs: 8, md: 0 }, my: { md: 'auto' } }}>
             <Typography variant="h4" component="h1" sx={{ color: '#ffffff', mb: 1 }}>{heading}</Typography>
             <Typography variant="body1" sx={{ color: '#ffffff' }}>{paragraph1}</Typography>
             <Typography variant="body1" sx={{ color: '#ffffff' }}>{paragraph2}</Typography>
