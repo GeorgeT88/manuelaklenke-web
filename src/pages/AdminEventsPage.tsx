@@ -14,14 +14,12 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogActions from '@mui/material/DialogActions';
 import Tabs from '@mui/material/Tabs';
 import Tab from '@mui/material/Tab';
-import Chip from '@mui/material/Chip';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { useTranslation } from 'react-i18next';
 import { supabase } from '../lib/supabase';
-import { isUpcomingEvent, localIsoToday } from '../lib/eventDates';
 
 const TEXT_BG = '#5B4A3F';
 const BUCKET = 'event-photos';
@@ -67,15 +65,6 @@ const EMPTY_FORM: FormData = {
   start_date: '', end_date: '',
   en: { ...EMPTY_LANG }, de: { ...EMPTY_LANG }, ro: { ...EMPTY_LANG },
 };
-
-const END_BEFORE_START_MSG = 'The end date cannot be before the start date.';
-
-/** Dates are ISO "YYYY-MM-DD" strings, so comparing the strings compares the dates. */
-function isEndBeforeStart(start: string, end: string): boolean {
-  const s = start.trim();
-  const e = end.trim();
-  return s !== '' && e !== '' && e < s;
-}
 
 async function uploadToStorage(file: File): Promise<string> {
   const ext = file.name.split('.').pop() ?? 'webp';
@@ -188,7 +177,6 @@ function AdminEventsPage() {
 
   async function handleSave() {
     if (!selectedFile && !editEventId) { setFormError('Please select an image file.'); return; }
-    if (isEndBeforeStart(formData.start_date, formData.end_date)) { setFormError(END_BEFORE_START_MSG); return; }
     setSaving(true);
     setFormError(null);
 
@@ -250,8 +238,6 @@ function AdminEventsPage() {
   if (!session) return <Navigate to="/admin" replace />;
 
   const inputSx = { mb: 0 };
-  const today = localIsoToday();
-  const endBeforeStart = isEndBeforeStart(formData.start_date, formData.end_date);
 
   return (
     <Box sx={{ minHeight: '100vh', backgroundColor: '#FAF7F4', py: { xs: 3, md: 5 } }}>
@@ -294,15 +280,9 @@ function AdminEventsPage() {
                   onError={(e) => { (e.currentTarget as HTMLImageElement).style.background = '#e0d6d0'; }}
                   sx={{ width: 80, height: 90, objectFit: 'cover', borderRadius: 1, flexShrink: 0, border: `2px solid ${TEXT_BG}`, backgroundColor: '#e0d6d0' }} />
                 <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
-                    {isUpcomingEvent(event, today) && (
-                      <Chip label="Upcoming" size="small"
-                        sx={{ flexShrink: 0, backgroundColor: 'secondary.main', color: 'text.primary', fontWeight: 600 }} />
-                    )}
-                    <Typography variant="body1" sx={{ minWidth: 0, fontWeight: 600, color: TEXT_BG, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {c.title || '—'}
-                    </Typography>
-                  </Box>
+                  <Typography variant="body1" sx={{ fontWeight: 600, color: TEXT_BG, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {c.title || '—'}
+                  </Typography>
                   <Typography variant="body2" sx={{ color: 'text.secondary', mb: 0.5 }}>
                     {c.date}{c.location ? ` · ${c.location}` : ''}
                   </Typography>
@@ -375,18 +355,15 @@ function AdminEventsPage() {
               <TextField label="Photo credit icon" fullWidth sx={inputSx}
                 value={formData.photo_credit_icon} onChange={e => setFormData(p => ({ ...p, photo_credit_icon: e.target.value }))}
                 helperText='📷 for photo, 🎨 for illustration' />
-              <TextField label="Start date" type="date" fullWidth sx={inputSx}
-                slotProps={{ inputLabel: { shrink: true } }}
+              <TextField label="Start date" fullWidth sx={inputSx}
                 value={formData.start_date} onChange={e => setFormData(p => ({ ...p, start_date: e.target.value }))}
-                helperText='Events from today onwards are listed under "Upcoming events" and move to "Past events" automatically once over. Also used for Google structured data.' />
-              <TextField label="End date (optional)" type="date" fullWidth sx={inputSx}
-                slotProps={{ inputLabel: { shrink: true } }}
+                helperText='ISO format, e.g. "2025-11-06" — used for Google structured data' />
+              <TextField label="End date (optional)" fullWidth sx={inputSx}
                 value={formData.end_date} onChange={e => setFormData(p => ({ ...p, end_date: e.target.value }))}
-                error={endBeforeStart}
-                helperText={endBeforeStart ? END_BEFORE_START_MSG : 'Only for multi-day events — leave empty for single-day events'} />
+                helperText='ISO format, e.g. "2025-11-08" — leave empty for single-day events' />
               <TextField label="Order" type="number" fullWidth sx={inputSx}
                 value={formData.order_index} onChange={e => setFormData(p => ({ ...p, order_index: Number(e.target.value) }))}
-                helperText='Position under "Past events" (lower = first). Upcoming events are sorted by date.' />
+                helperText="Display order (lower = first)" />
             </>
           )}
 
