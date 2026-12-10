@@ -1,5 +1,8 @@
 {
   "heading": "Events",
+  "upcomingHeading": "Upcoming events",
+  "pastHeading": "Past events",
+  "noUpcoming": "There are no upcoming events at the moment. New dates will be announced here.",
   "dincerGucyeter": {
     "title": "Public Reading Evening and Discussion with German Writer Dinçer Güçyeter",
     "date": "6 November 2025",

@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
@@ -6,6 +7,7 @@ import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import CircularProgress from '@mui/material/CircularProgress';
 import { supabase } from '../lib/supabase';
+import { splitEventsByDate } from '../lib/eventDates';
 
 interface EventLangContent {
   title: string;
@@ -26,6 +28,78 @@ interface EventRow {
   start_date: string | null;
   end_date: string | null;
   content: { en: EventLangContent; de: EventLangContent; ro: EventLangContent };
+}
+
+function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <Typography variant="h4" component="h2" id={id}
+      sx={{
+        mb: 4, color: '#ffffff', fontWeight: 600, fontSize: { xs: '1.6rem', md: '1.875rem' },
+        display: 'flex', alignItems: 'center', gap: 2,
+        '&::after': { content: '""', flex: 1, height: '1px', backgroundColor: 'rgba(255,255,255,0.3)' },
+      }}>
+      {children}
+    </Typography>
+  );
+}
+
+interface EventCardProps {
+  event: EventRow;
+  content: EventLangContent;
+  /** Upcoming events get an accent border so they stand out from the archive. */
+  highlighted: boolean;
+  /** Only the first card on the page loads its photo with high priority. */
+  priority: boolean;
+}
+
+function EventCard({ event, content: c, highlighted, priority }: EventCardProps) {
+  return (
+    <Box sx={{
+      mb: 6, border: '1px solid rgba(255,255,255,0.4)', borderRadius: 2, p: { xs: 3, md: 4 },
+      ...(highlighted && { borderColor: 'secondary.light', backgroundColor: 'rgba(255,255,255,0.06)' }),
+    }}>
+      {/* Photo */}
+      <Box sx={{ width: '100%', maxWidth: 400, mb: 3 }}>
+        <Box component="img" src={event.photo_url} alt={c.title}
+          fetchPriority={priority ? 'high' : 'auto'}
+          sx={{ width: '100%', borderRadius: 2, display: 'block', minHeight: 200, backgroundColor: 'rgba(255,255,255,0.08)' }} />
+        {event.photo_credit && (
+          event.photo_credit_url ? (
+            <Link href={event.photo_credit_url} target="_blank" rel="noopener noreferrer" underline="none"
+              sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 1, px: 0.75, py: 0.25, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.35)', '&:hover': { backgroundColor: 'rgba(255,255,255,0.5)' } }}>
+              <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,0.95)', lineHeight: 1 }}>{event.photo_credit_icon}</Typography>
+              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.95)' }}>by {event.photo_credit}</Typography>
+            </Link>
+          ) : (
+            <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 1, px: 0.75, py: 0.25, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.35)' }}>
+              <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,0.95)', lineHeight: 1 }}>{event.photo_credit_icon}</Typography>
+              <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.95)' }}>by {event.photo_credit}</Typography>
+            </Box>
+          )
+        )}
+      </Box>
+
+      {/* Text */}
+      <Typography variant="h5" component="h3" sx={{ mb: 1, color: '#ffffff', fontWeight: 600 }}>
+        {c.title}
+      </Typography>
+      <Typography variant="body2" sx={{ mb: 0.5, color: 'rgba(255,255,255,0.65)', fontStyle: 'italic' }}>
+        {c.date}
+      </Typography>
+      <Typography variant="body2" sx={{ mb: 2.5, color: 'rgba(255,255,255,0.65)' }}>
+        {c.location}
+      </Typography>
+      <Typography variant="body1" sx={{ mb: 2.5, color: 'rgba(255,255,255,0.85)', maxWidth: 680 }}>
+        {c.description}
+      </Typography>
+      {event.link_url && (
+        <Link href={event.link_url} target="_blank" rel="noopener noreferrer"
+          sx={{ color: 'secondary.light', fontWeight: 500, textDecorationColor: 'rgba(196,149,106,0.5)' }}>
+          {c.link_text} →
+        </Link>
+      )}
+    </Box>
+  );
 }
 
 function EventsPage() {
@@ -80,8 +154,19 @@ function EventsPage() {
     return () => { document.getElementById(id)?.remove(); };
   }, [events]);
 
+  // Upcoming events move to "Past events" automatically once their (end) date is over.
+  const { upcoming, past } = useMemo(() => splitEventsByDate(events), [events]);
+  const firstEventId = (upcoming[0] ?? past[0])?.id;
+
   function getContent(event: EventRow): EventLangContent {
     return event.content?.[lang] ?? event.content?.en ?? { title: '', date: '', location: '', description: '', link_text: '' };
+  }
+
+  function renderCard(event: EventRow, highlighted: boolean) {
+    return (
+      <EventCard key={event.id} event={event} content={getContent(event)}
+        highlighted={highlighted} priority={event.id === firstEventId} />
+    );
   }
 
   return (
@@ -96,58 +181,35 @@ function EventsPage() {
             <Typography sx={{ color: '#ffcdd2', mb: 2 }}>Failed to load events: {error}</Typography>
           )}
 
-          {loading ? (
+          {loading && (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
               <CircularProgress sx={{ color: '#ffffff' }} />
             </Box>
-          ) : (
-            events.map((event) => {
-              const c = getContent(event);
-              return (
-                <Box key={event.id} sx={{ mb: 6, border: '1px solid rgba(255,255,255,0.4)', borderRadius: 2, p: { xs: 3, md: 4 } }}>
-                  {/* Photo */}
-                  <Box sx={{ width: '100%', maxWidth: 400, mb: 3 }}>
-                    <Box component="img" src={event.photo_url} alt={c.title}
-                      fetchPriority={events.indexOf(event) === 0 ? 'high' : 'auto'}
-                      sx={{ width: '100%', borderRadius: 2, display: 'block', minHeight: 200, backgroundColor: 'rgba(255,255,255,0.08)' }} />
-                    {event.photo_credit && (
-                      event.photo_credit_url ? (
-                        <Link href={event.photo_credit_url} target="_blank" rel="noopener noreferrer" underline="none"
-                          sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 1, px: 0.75, py: 0.25, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.35)', '&:hover': { backgroundColor: 'rgba(255,255,255,0.5)' } }}>
-                          <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,0.95)', lineHeight: 1 }}>{event.photo_credit_icon}</Typography>
-                          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.95)' }}>by {event.photo_credit}</Typography>
-                        </Link>
-                      ) : (
-                        <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5, mt: 1, px: 0.75, py: 0.25, borderRadius: 1, backgroundColor: 'rgba(255,255,255,0.35)' }}>
-                          <Typography sx={{ fontSize: 14, color: 'rgba(255,255,255,0.95)', lineHeight: 1 }}>{event.photo_credit_icon}</Typography>
-                          <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.95)' }}>by {event.photo_credit}</Typography>
-                        </Box>
-                      )
-                    )}
-                  </Box>
+          )}
 
-                  {/* Text */}
-                  <Typography variant="h5" sx={{ mb: 1, color: '#ffffff', fontWeight: 600 }}>
-                    {c.title}
-                  </Typography>
-                  <Typography variant="body2" sx={{ mb: 0.5, color: 'rgba(255,255,255,0.65)', fontStyle: 'italic' }}>
-                    {c.date}
-                  </Typography>
-                  <Typography variant="body2" sx={{ mb: 2.5, color: 'rgba(255,255,255,0.65)' }}>
-                    {c.location}
-                  </Typography>
-                  <Typography variant="body1" sx={{ mb: 2.5, color: 'rgba(255,255,255,0.85)', maxWidth: 680 }}>
-                    {c.description}
-                  </Typography>
-                  {event.link_url && (
-                    <Link href={event.link_url} target="_blank" rel="noopener noreferrer"
-                      sx={{ color: 'secondary.light', fontWeight: 500, textDecorationColor: 'rgba(196,149,106,0.5)' }}>
-                      {c.link_text} →
-                    </Link>
-                  )}
+          {!loading && !error && (
+            <>
+              <Box component="section" aria-labelledby="upcoming-events-heading" data-testid="upcoming-events">
+                <SectionHeading id="upcoming-events-heading">{t('upcomingHeading')}</SectionHeading>
+                {upcoming.length > 0 ? (
+                  upcoming.map((event) => renderCard(event, true))
+                ) : (
+                  <Box data-testid="no-upcoming-events"
+                    sx={{ mb: 6, border: '1px dashed rgba(255,255,255,0.35)', borderRadius: 2, p: { xs: 3, md: 4 } }}>
+                    <Typography variant="body1" sx={{ color: 'rgba(255,255,255,0.8)', fontStyle: 'italic' }}>
+                      {t('noUpcoming')}
+                    </Typography>
+                  </Box>
+                )}
+              </Box>
+
+              {past.length > 0 && (
+                <Box component="section" aria-labelledby="past-events-heading" data-testid="past-events" sx={{ mt: 2 }}>
+                  <SectionHeading id="past-events-heading">{t('pastHeading')}</SectionHeading>
+                  {past.map((event) => renderCard(event, false))}
                 </Box>
-              );
-            })
+              )}
+            </>
           )}
         </Box>
       </Container>
