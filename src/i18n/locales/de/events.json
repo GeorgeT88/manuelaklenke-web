@@ -1,5 +1,8 @@
 {
   "heading": "Veranstaltungen",
+  "upcomingHeading": "Kommende Veranstaltungen",
+  "pastHeading": "Vergangene Veranstaltungen",
+  "noUpcoming": "Derzeit sind keine Veranstaltungen geplant. Neue Termine werden hier bekannt gegeben.",
   "dincerGucyeter": {
     "title": "Öffentlicher Leseabend und Gespräch mit dem deutschen Schriftsteller Dinçer Güçyeter",
     "date": "6. November 2025",
